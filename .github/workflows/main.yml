@@ -1,0 +1,76 @@
+name: Fetch PNI refinement checkpoint
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install downloader
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install gdown==5.2.0
+
+      - name: Download official PNI refinement folder
+        run: |
+          set -euxo pipefail
+
+          DRIVE_URL="https://drive.google.com/drive/folders/1SMnRU6gQqsWOWCuKi2yiFjrpQbsztN0T"
+
+          mkdir -p pni_refinement_official
+
+          python -m gdown \
+            "$DRIVE_URL" \
+            --folder \
+            --remaining-ok \
+            -O pni_refinement_official
+
+          echo "===== Downloaded files ====="
+
+          find pni_refinement_official \
+            -type f \
+            -printf '%s bytes  %p\n' \
+            | sort -n
+
+          CHECKPOINT="$(
+            find pni_refinement_official \
+              -type f \
+              -name 'iter0055000.pth' \
+              -print \
+              -quit
+          )"
+
+          test -n "$CHECKPOINT"
+          test -s "$CHECKPOINT"
+
+          echo "Found checkpoint: $CHECKPOINT"
+
+      - name: Package files
+        run: |
+          zip -r \
+            pni_refinement_official.zip \
+            pni_refinement_official
+
+          sha256sum \
+            pni_refinement_official.zip \
+            > pni_refinement_official.zip.sha256
+
+          ls -lh \
+            pni_refinement_official.zip \
+            pni_refinement_official.zip.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pni-refinement-official
+          path: |
+            pni_refinement_official.zip
+            pni_refinement_official.zip.sha256
+          retention-days: 7
